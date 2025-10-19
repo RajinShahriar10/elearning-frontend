@@ -15,34 +15,38 @@ export const useAuth = () => {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [token, setToken] = useState(localStorage.getItem('token'));
+  const [token, setToken] = useState(localStorage.getItem('token') || null);
 
   useEffect(() => {
-    if (token) {
-      loadUser();
-    } else {
-      setLoading(false);
-    }
+    const initializeUser = async () => {
+      if (token) {
+        await loadUser();
+      } else {
+        setLoading(false);
+      }
+    };
+    initializeUser();
   }, [token]);
 
   const loadUser = async () => {
     try {
-      const response = await authAPI.getMe();
+      setLoading(true);
+      const response = await authAPI.getMe(token);
       setUser(response.data.data);
     } catch (error) {
       console.error('Error loading user:', error);
       localStorage.removeItem('token');
       setToken(null);
+      setUser(null);
     } finally {
       setLoading(false);
     }
   };
 
   const login = async (credentials) => {
+    setLoading(true);
     try {
-      console.log('AuthContext: Logging in with credentials:', credentials);
       const response = await authAPI.login(credentials);
-      console.log('AuthContext: Login response:', response);
       const { token, user } = response.data;
       localStorage.setItem('token', token);
       setToken(token);
@@ -50,31 +54,37 @@ export const AuthProvider = ({ children }) => {
       toast.success('Login successful!');
       return { success: true };
     } catch (error) {
-      console.error('AuthContext: Login error:', error);
-      console.error('AuthContext: Error response:', error.response);
-      const message = error.response?.data?.message || 'Login failed';
+      console.error('Login error:', error);
+      const message = error.response?.data?.message || error.message || 'Login failed';
       toast.error(message);
       return { success: false, message };
+    } finally {
+      setLoading(false);
     }
   };
 
   const register = async (userData) => {
+    setLoading(true);
     try {
-      console.log('AuthContext: Registering user with data:', userData);
       const response = await authAPI.register(userData);
-      console.log('AuthContext: Registration response:', response);
-      const { token, user } = response.data;
-      localStorage.setItem('token', token);
-      setToken(token);
-      setUser(user);
-      toast.success('Registration successful!');
-      return { success: true };
+      // If backend requires OTP verification, token may not exist yet
+      if (response.data.token) {
+        const { token, user } = response.data;
+        localStorage.setItem('token', token);
+        setToken(token);
+        setUser(user);
+        toast.success('Registration successful!');
+      } else {
+        toast.success('Registration successful! Please verify OTP.');
+      }
+      return { success: true, data: response.data };
     } catch (error) {
-      console.error('AuthContext: Registration error:', error);
-      console.error('AuthContext: Error response:', error.response);
-      const message = error.response?.data?.message || 'Registration failed';
+      console.error('Registration error:', error);
+      const message = error.response?.data?.message || error.message || 'Registration failed';
       toast.error(message);
       return { success: false, message };
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -97,7 +107,7 @@ export const AuthProvider = ({ children }) => {
     register,
     logout,
     updateUser,
-    isAuthenticated: !!token,
+    isAuthenticated: !!user,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

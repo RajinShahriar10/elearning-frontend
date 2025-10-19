@@ -1,21 +1,24 @@
 import axios from 'axios';
 
 const API = axios.create({
-  baseURL: 'http://localhost:5000/api',
+  baseURL: 'https://elearning-backend.up.railway.app',
 });
 
 // Add token to requests
-API.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  // Set proper content type for FormData
-  if (config.data instanceof FormData) {
-    config.headers['Content-Type'] = 'multipart/form-data';
-  }
-  return config;
-});
+API.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    // Set proper content type for FormData
+    if (config.data instanceof FormData) {
+      config.headers['Content-Type'] = 'multipart/form-data';
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
 // Auth API
 export const authAPI = {
@@ -56,7 +59,8 @@ export const userAPI = {
   updateUser: (id, data) => API.put(`/users/${id}`, data),
   deleteUser: (id) => API.delete(`/users/${id}`),
   getStudentEnrollments: () => API.get('/users/student/enrollments'),
-  updateProgress: (enrollmentId, data) => API.put(`/users/student/progress/${enrollmentId}`, data),
+  updateProgress: (enrollmentId, data) =>
+    API.put(`/users/student/progress/${enrollmentId}`, data),
   getStudentDashboard: () => API.get('/users/student/dashboard'),
   getInstructorDashboard: () => API.get('/users/instructor/dashboard'),
   getAdminDashboard: () => API.get('/users/admin/dashboard'),
